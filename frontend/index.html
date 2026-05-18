@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Code-Agent Console</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --surface: #111831;
+        --surface-soft: #1a2447;
+        --text: #ecf3ff;
+        --muted: #9db0d8;
+        --accent: #5dd6a1;
+        --danger: #ff7d7d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+        color: var(--text);
+        background: radial-gradient(circle at 20% 20%, #1f2b5a 0%, var(--bg) 45%, #080b16 100%);
+      }
+
+      .container {
+        max-width: 980px;
+        margin: 40px auto;
+        padding: 20px;
+      }
+
+      .card {
+        background: linear-gradient(160deg, rgba(26, 36, 71, 0.95), rgba(15, 22, 45, 0.95));
+        border: 1px solid rgba(130, 167, 255, 0.25);
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 24px 45px rgba(0, 0, 0, 0.35);
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 30px;
+      }
+
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 130px;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid rgba(137, 176, 255, 0.35);
+        border-radius: 10px;
+        padding: 12px;
+        resize: vertical;
+      }
+
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 12px;
+      }
+
+      button {
+        border: none;
+        border-radius: 10px;
+        background: var(--accent);
+        color: #052216;
+        font-weight: 700;
+        padding: 10px 16px;
+        cursor: pointer;
+      }
+
+      button.secondary {
+        background: var(--surface-soft);
+        color: var(--text);
+        border: 1px solid rgba(155, 176, 216, 0.3);
+      }
+
+      pre {
+        margin-top: 16px;
+        max-height: 420px;
+        overflow: auto;
+        padding: 12px;
+        border-radius: 10px;
+        background: #0a0f23;
+        border: 1px solid rgba(137, 176, 255, 0.2);
+        white-space: pre-wrap;
+      }
+
+      .ok {
+        color: var(--accent);
+      }
+
+      .fail {
+        color: var(--danger);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <section class="card">
+        <h1>Code-Agent Console</h1>
+        <p>
+          Enter a coding task, then stream workflow events from the Flask backend.
+        </p>
+        <input id="apiKey" type="password" placeholder="Optional OpenAI API Key" style="width:100%;margin-bottom:10px;background:#111831;color:#ecf3ff;border:1px solid rgba(137, 176, 255, 0.35);border-radius:10px;padding:10px;" />
+        <textarea id="task" placeholder="Example: Add a Fibonacci function and tests."></textarea>
+        <div class="actions">
+          <button id="run">Run Workflow</button>
+          <button class="secondary" id="clear">Clear Logs</button>
+        </div>
+        <pre id="log"></pre>
+      </section>
+    </main>
+
+    <script>
+      const runButton = document.getElementById("run");
+      const clearButton = document.getElementById("clear");
+      const taskInput = document.getElementById("task");
+      const apiKeyInput = document.getElementById("apiKey");
+      const logEl = document.getElementById("log");
+
+      function appendLog(line, type = "") {
+        const span = document.createElement("span");
+        if (type) span.className = type;
+        span.textContent = line + "\n";
+        logEl.appendChild(span);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      clearButton.addEventListener("click", () => {
+        logEl.textContent = "";
+      });
+
+      runButton.addEventListener("click", async () => {
+        const task = taskInput.value.trim();
+        const apiKey = apiKeyInput.value.trim();
+        if (!task) {
+          appendLog("Task is required.", "fail");
+          return;
+        }
+
+        const allowShell = window.confirm(
+          "本次任务可能需要执行测试命令（shell/pytest）。是否允许执行？"
+        );
+
+        appendLog("Starting workflow...");
+        const response = await fetch("http://127.0.0.1:8000/api/workflow/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ task, reindex: true, allow_shell: allowShell, api_key: apiKey }),
+        });
+
+        if (!response.ok || !response.body) {
+          appendLog("Request failed: " + response.status, "fail");
+          return;
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+
+          for (const part of parts) {
+            const lines = part.split("\n");
+            const eventLine = lines.find((line) => line.startsWith("event:"));
+            const dataLine = lines.find((line) => line.startsWith("data:"));
+            if (!eventLine || !dataLine) continue;
+
+            const eventName = eventLine.replace("event:", "").trim();
+            const payloadText = dataLine.replace("data:", "").trim();
+
+            try {
+              const payload = JSON.parse(payloadText);
+              const pretty = JSON.stringify(payload, null, 2);
+              if (eventName === "command_request") {
+                appendLog("Command approval required by backend. Re-run with shell permission.", "fail");
+              }
+              const type = eventName === "done" && payload.success ? "ok" : "";
+              appendLog("[" + eventName + "]\n" + pretty, type);
+            } catch {
+              appendLog("[" + eventName + "] " + payloadText);
+            }
+          }
+        }
+      });
+    </script>
+  </body>
+</html>

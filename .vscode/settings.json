@@ -1,0 +1,6 @@
+{
+    "python.analysis.extraPaths": [
+        "f:/新建文件夹 (2)/backend/projects/learnpathandpytest/src"
+    ],
+    "python.analysis.typeCheckingMode": "basic"
+}

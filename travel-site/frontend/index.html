@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Travel Site Demo</title>
+  </head>
+  <body>
+    <h1>Travel Destinations</h1>
+    <select id="budget">
+      <option value="">All budgets</option>
+      <option value="low">Low</option>
+      <option value="mid">Mid</option>
+      <option value="high">High</option>
+    </select>
+    <button id="load">Load</button>
+    <ul id="list"></ul>
+    <script>
+      const listEl = document.getElementById("list");
+      const budgetEl = document.getElementById("budget");
+      const loadBtn = document.getElementById("load");
+
+      function render(items) {
+        listEl.innerHTML = "";
+        for (const item of items) {
+          const li = document.createElement("li");
+          li.textContent = item.name + " (" + item.budget + ")";
+          listEl.appendChild(li);
+        }
+      }
+
+      async function load() {
+        const budget = budgetEl.value;
+        const suffix = budget ? "?budget=" + encodeURIComponent(budget) : "";
+        const response = await fetch("http://127.0.0.1:5001/api/destinations" + suffix);
+        const payload = await response.json();
+        render(payload.items || []);
+      }
+
+      loadBtn.addEventListener("click", load);
+      load();
+    </script>
+  </body>
+</html>

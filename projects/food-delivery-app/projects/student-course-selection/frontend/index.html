@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CourseHub | Student Course Selection</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1 class="title">Course Selection System</h1>
+            <p class="subtitle">Enroll in your preferred courses with ease</p>
+        </header>
+
+        <div class="main-content">
+            <!-- Student Registration/Info -->
+            <div class="student-section glass-card">
+                <h2>Student Profile</h2>
+                <div id="student-form">
+                    <input type="text" id="student-name" placeholder="Full Name" class="input-field">
+                    <input type="email" id="student-email" placeholder="Email Address" class="input-field">
+                    <input type="text" id="student-id" placeholder="Student ID" class="input-field">
+                    <button onclick="createStudent()" class="btn btn-primary">Register & Continue</button>
+                </div>
+                <div id="student-info" class="hidden">
+                    <div class="student-details">
+                        <p><strong>Name:</strong> <span id="display-name"></span></p>
+                        <p><strong>Email:</strong> <span id="display-email"></span></p>
+                        <p><strong>Student ID:</strong> <span id="display-student-id"></span></p>
+                    </div>
+                    <button onclick="resetStudent()" class="btn btn-secondary">Switch User</button>
+                </div>
+            </div>
+
+            <!-- Available Courses -->
+            <div class="courses-section glass-card">
+                <div class="section-header">
+                    <h2>Available Courses</h2>
+                    <input type="text" id="course-search" placeholder="Search courses..." class="search-input">
+                </div>
+                <div id="courses-grid" class="courses-grid">
+                    <!-- Loaded via JS -->
+                    <div class="loading">Fetching courses...</div>
+                </div>
+            </div>
+
+            <!-- Enrolled Courses -->
+            <div class="enrolled-section glass-card">
+                <h2>My Enrollment</h2>
+                <div id="enrolled-courses" class="enrolled-list">
+                    <p class="no-courses">Register student to see enrollments</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
